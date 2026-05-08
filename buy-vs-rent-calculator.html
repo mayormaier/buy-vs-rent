@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Buy vs. Rent Breakeven Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f0e8;
+    --card: #fffdf7;
+    --ink: #1a1814;
+    --muted: #6b6456;
+    --accent: #c84b2f;
+    --accent2: #2f6bc8;
+    --border: #ddd8cc;
+    --green: #2a7c4f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); font-family: 'DM Sans', sans-serif; color: var(--ink); min-height: 100vh; padding: 2rem 1rem 4rem; }
+  header { max-width: 780px; margin: 0 auto 2.5rem; }
+  .eyebrow { font-family: 'DM Mono', monospace; font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.6rem; }
+  h1 { font-family: 'DM Serif Display', serif; font-size: clamp(2rem, 5vw, 3rem); line-height: 1.1; margin-bottom: 0.75rem; }
+  h1 em { font-style: italic; color: var(--accent); }
+  .subtitle { color: var(--muted); font-size: 0.95rem; line-height: 1.6; max-width: 580px; }
+  .subtitle strong { color: var(--ink); }
+  .layout { max-width: 780px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+  @media (max-width: 600px) { .layout { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; }
+  .card-title { font-family: 'DM Serif Display', serif; font-size: 1.1rem; margin-bottom: 1.2rem; display: flex; align-items: center; gap: 0.5rem; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .dot-buy { background: var(--accent2); }
+  .dot-rent { background: var(--accent); }
+  .field { margin-bottom: 1rem; }
+  label { display: block; font-size: 0.75rem; font-family: 'DM Mono', monospace; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 0.35rem; text-transform: uppercase; }
+  .input-wrap { display: flex; align-items: center; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); overflow: hidden; transition: border-color 0.15s; }
+  .input-wrap:focus-within { border-color: var(--ink); }
+  .prefix { padding: 0 0.6rem; font-family: 'DM Mono', monospace; font-size: 0.9rem; color: var(--muted); background: var(--border); align-self: stretch; display: flex; align-items: center; }
+  input[type="number"] { border: none; background: transparent; width: 100%; padding: 0.55rem 0.7rem; font-family: 'DM Mono', monospace; font-size: 0.95rem; color: var(--ink); outline: none; -moz-appearance: textfield; }
+  input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .slider-wrap { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.4rem 0.7rem; }
+  input[type="range"] { border: none; background: transparent; width: 100%; padding: 0; accent-color: var(--ink); cursor: pointer; outline: none; }
+  .slider-val { font-family: 'DM Mono', monospace; font-size: 0.88rem; min-width: 3.5rem; text-align: right; color: var(--ink); white-space: nowrap; }
+  .range-tabs { display: flex; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap; }
+  .range-tab { font-family: 'DM Mono', monospace; font-size: 0.72rem; padding: 0.28rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); cursor: pointer; color: var(--muted); transition: all 0.15s; letter-spacing: 0.03em; }
+  .range-tab:hover { border-color: var(--ink); color: var(--ink); }
+  .range-tab.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .result-card { grid-column: 1 / -1; background: var(--ink); color: #f5f0e8; border: none; }
+  .result-header { font-family: 'DM Serif Display', serif; font-size: 1rem; margin-bottom: 1.25rem; opacity: 0.6; }
+  .verdict { font-family: 'DM Serif Display', serif; font-size: clamp(1.25rem, 3vw, 1.8rem); line-height: 1.3; margin-bottom: 1rem; }
+  .verdict .hl-warn { color: #f0c060; font-style: italic; }
+  .verdict .hl-good { color: #7ef0a8; font-style: italic; }
+  .progress-bar-bg { background: rgba(255,255,255,0.12); border-radius: 99px; height: 6px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; border-radius: 99px; transition: width 0.4s ease; }
+  .savings-status { margin-top: 0.55rem; font-size: 0.82rem; opacity: 0.6; font-style: italic; }
+  .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 1.25rem; }
+  @media (max-width: 500px) { .metrics { grid-template-columns: 1fr 1fr; } }
+  .metric { background: rgba(255,255,255,0.07); border-radius: 8px; padding: 0.85rem 1rem; }
+  .metric-label { font-family: 'DM Mono', monospace; font-size: 0.63rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.5; margin-bottom: 0.35rem; }
+  .metric-value { font-family: 'DM Serif Display', serif; font-size: 1.2rem; }
+  .metric-value.good { color: #7ef0a8; }
+  .metric-value.bad { color: #f07e7e; }
+  .metric-value.neutral { color: #f0e07e; }
+  .insight-card { grid-column: 1 / -1; background: #fff8e8; border: 1px solid #e8d89a; border-radius: 12px; padding: 1.2rem 1.5rem; }
+  .insight-card h3 { font-family: 'DM Serif Display', serif; font-size: 1rem; margin-bottom: 0.75rem; color: #7a5c00; }
+  .insight-list { list-style: none; display: flex; flex-direction: column; gap: 0.5rem; }
+  .insight-list li { font-size: 0.84rem; color: #5a4400; padding-left: 1.2rem; position: relative; line-height: 1.55; }
+  .insight-list li::before { content: '→'; position: absolute; left: 0; opacity: 0.45; }
+  .formula-card { grid-column: 1 / -1; border-style: dashed; }
+  .formula-card .card-title { font-family: 'DM Mono', monospace; font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .formula-block { background: var(--bg); border-radius: 8px; padding: 1rem 1.2rem; font-family: 'DM Mono', monospace; font-size: 0.77rem; line-height: 2; color: var(--ink); margin-bottom: 1rem; }
+  .formula-block .comment { color: var(--muted); }
+  .formula-block .var { color: var(--accent2); }
+  .formula-block .result-line { color: var(--green); font-weight: 500; border-top: 1px solid var(--border); margin-top: 0.5rem; padding-top: 0.5rem; }
+  .explainer { font-size: 0.85rem; color: var(--muted); line-height: 1.7; }
+  .explainer strong { color: var(--ink); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Financial Decision Tool</div>
+  <h1>Buy vs. Rent <em>Breakeven</em></h1>
+  <p class="subtitle">Pre-filled for your situation: <strong>$500K–$800K home range</strong>, <strong>$2,500/mo rent</strong>. Adjust any input to explore the math.</p>
+</header>
+
+<div class="layout">
+
+  <!-- Buying -->
+  <div class="card">
+    <div class="card-title"><span class="dot dot-buy"></span> Buying Costs</div>
+
+    <div class="field">
+      <label>Home Price — slide to explore your range</label>
+      <div class="input-wrap">
+        <div class="slider-wrap">
+          <input type="range" id="homePrice" min="500000" max="800000" step="5000" value="650000">
+          <span class="slider-val" id="homePriceVal">$650,000</span>
+        </div>
+      </div>
+      <div class="range-tabs">
+        <button class="range-tab" onclick="setPrice(500000,this)">$500K</button>
+        <button class="range-tab active" onclick="setPrice(650000,this)">$650K</button>
+        <button class="range-tab" onclick="setPrice(750000,this)">$750K</button>
+        <button class="range-tab" onclick="setPrice(800000,this)">$800K</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Your Down Payment Saved</label>
+      <div class="input-wrap"><span class="prefix">$</span><input type="number" id="downPayment" value="65000" step="1000"></div>
+    </div>
+
+    <div class="field">
+      <label>Mortgage Rate (%)</label>
+      <div class="input-wrap"><div class="slider-wrap">
+        <input type="range" id="rate" min="3" max="10" step="0.1" value="6.8">
+        <span class="slider-val" id="rateVal">6.8%</span>
+      </div></div>
+    </div>
+
+    <div class="field">
+      <label>Loan Term</label>
+      <div class="input-wrap"><div class="slider-wrap">
+        <input type="range" id="term" min="10" max="30" step="5" value="30">
+        <span class="slider-val" id="termVal">30 yr</span>
+      </div></div>
+    </div>
+
+    <div class="field">
+      <label>Property Tax Rate (%/yr)</label>
+      <div class="input-wrap"><div class="slider-wrap">
+        <input type="range" id="propTax" min="0.3" max="3" step="0.05" value="1.1">
+        <span class="slider-val" id="propTaxVal">1.10%</span>
+      </div></div>
+    </div>
+
+    <div class="field">
+      <label>Maintenance + Insurance (%/yr)</label>
+      <div class="input-wrap"><div class="slider-wrap">
+        <input type="range" id="maint" min="0.5" max="3" step="0.1" value="1.5">
+        <span class="slider-val" id="maintVal">1.5%</span>
+      </div></div>
+    </div>
+
+    <div class="field">
+      <label>Closing Costs (%)</label>
+      <div class="input-wrap"><div class="slider-wrap">
+        <input type="range" id="closingCosts" min="1" max="6" step="0.25" value="3">
+        <span class="slider-val" id="closingCostsVal">3.0%</span>
+      </div></div>
+    </div>
+  </div>
+
+  <!-- Renting + assumptions -->
+  <div class="card">
+    <div class="card-title"><span class="dot dot-rent"></span> Renting &amp; Assumptions</div>
+
+    <div class="field">
+      <label>Monthly Rent</label>
+      <div class="input-wrap"><span class="prefix">$</span><input type="number" id="rent" value="2500" step="50"></div>
+    </div>
+
+    <div class="field">
+      <label>Annual Rent Increase (%)</label>
+      <div class="input-wrap"><div class="slider-wrap">
+        <input type="range" id="rentGrowth" min="0" max="8" step="0.1" value="3">
+        <span class="slider-val" id="rentGrowthVal">3.0%</span>
+      </div></div>
+    </div>
+
+    <div class="field">
+      <label>Annual Home Appreciation (%)</label>
+      <div class="input-wrap"><div class="slider-wrap">
+        <input type="range" id="appreciation" min="0" max="8" step="0.1" value="3.5">
+        <span class="slider-val" id="appreciationVal">3.5%</span>
+      </div></div>
+    </div>
+
+    <div class="field">
+      <label>Invest Return on Saved Cash (%/yr)</label>
+      <div class="input-wrap"><div class="slider-wrap">
+        <input type="range" id="investReturn" min="0" max="10" step="0.25" value="5">
+        <span class="slider-val" id="investReturnVal">5.0%</span>
+      </div></div>
+    </div>
+
+    <div class="field">
+      <label>How Long You Plan to Stay</label>
+      <div class="input-wrap"><div class="slider-wrap">
+        <input type="range" id="horizon" min="1" max="20" step="1" value="7">
+        <span class="slider-val" id="horizonVal">7 yr</span>
+      </div></div>
+    </div>
+  </div>
+
+  <!-- Result -->
+  <div class="card result-card">
+    <div class="result-header">↳ Your Verdict</div>
+    <div class="verdict" id="verdict">Calculating…</div>
+    <div class="progress-bar-bg">
+      <div class="progress-bar-fill" id="progressBar" style="width:0%;background:#f0c060;"></div>
+    </div>
+    <div class="savings-status" id="savingsStatus"></div>
+    <div class="metrics">
+      <div class="metric">
+        <div class="metric-label">Min Down to Buy Better</div>
+        <div class="metric-value neutral" id="minDown">—</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Your Down %</div>
+        <div class="metric-value" id="downPct">—</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Monthly Own Cost</div>
+        <div class="metric-value" id="monthlyCost">—</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Monthly Rent</div>
+        <div class="metric-value" id="monthlyRentDisp">—</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Net Buying Benefit</div>
+        <div class="metric-value" id="npv">—</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Breakeven Year</div>
+        <div class="metric-value" id="breakevenYear">—</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Insights -->
+  <div class="insight-card">
+    <h3>📌 Key Insights for Your Situation</h3>
+    <ul class="insight-list" id="insightList"><li>Loading…</li></ul>
+  </div>
+
+  <!-- Formula -->
+  <div class="card formula-card">
+    <div class="card-title">// The Formula</div>
+    <div class="formula-block">
+      <span class="comment"># Monthly mortgage (principal + interest)</span><br>
+      <span class="var">loan</span> = homePrice − downPayment<br>
+      <span class="var">r</span> = annualRate / 12<br>
+      <span class="var">mortgage</span> = loan × r / (1 − (1+r)^−n)<br><br>
+      <span class="comment"># True monthly cost to own</span><br>
+      <span class="var">monthlyOwn</span> = mortgage + PMI + (homePrice × (propTax% + maint%) / 12)<br><br>
+      <span class="comment"># What your down payment could earn invested instead</span><br>
+      <span class="var">oppCost</span> = downPayment × ((1 + investReturn)^years − 1)<br><br>
+      <span class="comment"># Net financial outcome of buying vs. renting over N years</span><br>
+      <span class="result-line">▶ buyingAdvantage = (rentPaid − ownPaid − closingCosts) + (appreciation + principalPaid) − oppCost</span>
+    </div>
+    <p class="explainer">
+      The <strong>breakeven down payment</strong> is solved by finding where buyingAdvantage = 0. Below that amount, renting wins; above it, buying does — for your chosen time horizon.<br><br>
+      <strong>PMI:</strong> Below 20% down, lenders add Private Mortgage Insurance (~1%/yr on the loan balance). On a $650K home with 10% down, that's ~$490/mo — factored in automatically here.<br><br>
+      <em>Not financial advice. Excludes mortgage interest tax deductions, HOA fees, and local market variation. Consult a financial advisor before purchasing.</em>
+    </p>
+  </div>
+
+</div>
+
+<script>
+  const sliderFmt = {
+    homePrice:    v => '$' + parseInt(v).toLocaleString(),
+    rate:         v => parseFloat(v).toFixed(1) + '%',
+    term:         v => v + ' yr',
+    propTax:      v => parseFloat(v).toFixed(2) + '%',
+    maint:        v => parseFloat(v).toFixed(1) + '%',
+    rentGrowth:   v => parseFloat(v).toFixed(1) + '%',
+    appreciation: v => parseFloat(v).toFixed(1) + '%',
+    investReturn: v => parseFloat(v).toFixed(1) + '%',
+    horizon:      v => v + ' yr',
+    closingCosts: v => parseFloat(v).toFixed(1) + '%',
+  };
+
+  Object.keys(sliderFmt).forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const valEl = document.getElementById(id + 'Val');
+    el.addEventListener('input', () => {
+      if (valEl) valEl.textContent = sliderFmt[id](el.value);
+      calculate();
+    });
+  });
+
+  ['downPayment','rent'].forEach(id => document.getElementById(id).addEventListener('input', calculate));
+
+  function setPrice(val, btn) {
+    document.getElementById('homePrice').value = val;
+    document.getElementById('homePriceVal').textContent = '$' + val.toLocaleString();
+    document.querySelectorAll('.range-tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    calculate();
+  }
+
+  const fmt = n => '$' + Math.round(Math.abs(n)).toLocaleString();
+  const fmtSigned = n => (n >= 0 ? '+' : '−') + '$' + Math.round(Math.abs(n)).toLocaleString();
+
+  function monthlyMortgage(loan, annualRate, years) {
+    const r = annualRate / 100 / 12, n = years * 12;
+    return r === 0 ? loan / n : loan * r / (1 - Math.pow(1 + r, -n));
+  }
+
+  function pmi(loan, homePrice) {
+    return loan / homePrice > 0.80 ? loan * 0.01 / 12 : 0;
+  }
+
+  function npv(homePrice, down, rate, term, propTax, maint, rent, rentG, appr, invR, horizon, closing) {
+    const loan = homePrice - down;
+    const mort = monthlyMortgage(loan, rate, term);
+    const pmiAmt = pmi(loan, homePrice);
+    const monthlyOwn = mort + pmiAmt + homePrice * (propTax + maint) / 100 / 12;
+    const closingAmt = homePrice * closing / 100;
+
+    let rentTotal = 0, ownTotal = closingAmt, curRent = rent;
+    for (let m = 0; m < horizon * 12; m++) {
+      if (m > 0 && m % 12 === 0) curRent *= (1 + rentG / 100);
+      rentTotal += curRent;
+      ownTotal += monthlyOwn;
+    }
+
+    const oppCost = down * (Math.pow(1 + invR / 100, horizon) - 1);
+    const appreciation = homePrice * Math.pow(1 + appr / 100, horizon) - homePrice;
+    const r = rate / 100 / 12, n = term * 12, h = Math.min(horizon * 12, n);
+    const principalPaid = r > 0
+      ? loan - loan * (Math.pow(1+r, h) - 1) / (Math.pow(1+r, n) - 1)
+      : loan * h / n;
+
+    return (rentTotal - ownTotal) + appreciation + principalPaid - oppCost;
+  }
+
+  function findBreakevenDown(homePrice, rate, term, propTax, maint, rent, rentG, appr, invR, horizon, closing) {
+    let lo = homePrice * 0.03, hi = homePrice * 0.6;
+    for (let i = 0; i < 60; i++) {
+      const mid = (lo + hi) / 2;
+      npv(homePrice, mid, rate, term, propTax, maint, rent, rentG, appr, invR, horizon, closing) > 0 ? hi = mid : lo = mid;
+    }
+    return (lo + hi) / 2;
+  }
+
+  function findBreakevenYear(homePrice, down, rate, term, propTax, maint, rent, rentG, appr, invR, closing) {
+    for (let y = 1; y <= 30; y++) {
+      if (npv(homePrice, down, rate, term, propTax, maint, rent, rentG, appr, invR, y, closing) > 0) return y;
+    }
+    return null;
+  }
+
+  function g(id) { return parseFloat(document.getElementById(id).value) || 0; }
+
+  function calculate() {
+    const homePrice = g('homePrice'), down = g('downPayment'), rate = g('rate'), term = g('term');
+    const propTax = g('propTax'), maint = g('maint'), rent = g('rent');
+    const rentG = g('rentGrowth'), appr = g('appreciation'), invR = g('investReturn');
+    const horizon = g('horizon'), closing = g('closingCosts');
+
+    if (!homePrice || !rent) return;
+
+    const loan = homePrice - down;
+    const mort = monthlyMortgage(loan, rate, term);
+    const pmiAmt = pmi(loan, homePrice);
+    const monthlyOwn = mort + pmiAmt + homePrice * (propTax + maint) / 100 / 12;
+
+    const minDown = findBreakevenDown(homePrice, rate, term, propTax, maint, rent, rentG, appr, invR, horizon, closing);
+    const result  = npv(homePrice, down, rate, term, propTax, maint, rent, rentG, appr, invR, horizon, closing);
+    const beYear  = findBreakevenYear(homePrice, down, rate, term, propTax, maint, rent, rentG, appr, invR, closing);
+
+    const downPct  = down / homePrice * 100;
+    const progress = Math.min(100, down / minDown * 100);
+    const winning  = result > 0;
+    const gap      = minDown - down;
+
+    // Verdict
+    const v = document.getElementById('verdict');
+    if (winning) {
+      v.innerHTML = `With ${fmt(down)} saved (${downPct.toFixed(1)}%), <span class="hl-good">buying beats renting</span> over ${horizon} years by ${fmt(result)}.`;
+    } else {
+      v.innerHTML = `You need <span class="hl-warn">${fmt(gap)} more</span> saved — reaching ${fmt(minDown)} (${(minDown/homePrice*100).toFixed(1)}%) — for buying to win over ${horizon} years.`;
+    }
+
+    document.getElementById('progressBar').style.width = progress + '%';
+    document.getElementById('progressBar').style.background = winning ? '#7ef0a8' : '#f0c060';
+    document.getElementById('savingsStatus').textContent =
+      `${Math.round(progress)}% of the way to the breakeven threshold of ${fmt(minDown)} (${(minDown/homePrice*100).toFixed(1)}% down)`;
+
+    document.getElementById('minDown').textContent = fmt(minDown);
+
+    const dpEl = document.getElementById('downPct');
+    dpEl.textContent = downPct.toFixed(1) + '%';
+    dpEl.className = 'metric-value ' + (downPct >= 20 ? 'good' : downPct >= 10 ? 'neutral' : 'bad');
+
+    document.getElementById('monthlyCost').textContent = fmt(monthlyOwn) + '/mo';
+    document.getElementById('monthlyRentDisp').textContent = fmt(rent) + '/mo';
+
+    const npvEl = document.getElementById('npv');
+    npvEl.textContent = fmtSigned(result);
+    npvEl.className = 'metric-value ' + (result >= 0 ? 'good' : 'bad');
+
+    const byEl = document.getElementById('breakevenYear');
+    byEl.textContent = beYear ? 'Year ' + beYear : '>30 yr';
+    byEl.className = 'metric-value ' + (!beYear ? 'bad' : beYear <= horizon ? 'good' : 'neutral');
+
+    // Insights
+    const insights = [];
+    const monthlyDiff = monthlyOwn - rent;
+
+    if (downPct < 20) {
+      insights.push(`PMI adds ${fmt(pmiAmt * 12)}/yr to your cost until you reach 20% equity — that means saving ${fmt(homePrice * 0.20)} to avoid it entirely.`);
+    }
+
+    if (monthlyDiff > 0) {
+      insights.push(`Owning costs ~${fmt(monthlyDiff)}/mo more than renting today. Appreciation and equity build-up are what make buying pay off long-term.`);
+    } else {
+      insights.push(`Owning is actually ${fmt(-monthlyDiff)}/mo cheaper per month than renting at these settings — a strong buying signal.`);
+    }
+
+    const minPct = (minDown / homePrice * 100).toFixed(1);
+    insights.push(`The minimum down payment to beat renting over ${horizon} years is ${fmt(minDown)} — that's ${minPct}% of the home price. ${downPct >= parseFloat(minPct) ? 'You\'re already there.' : `You need ${fmt(gap)} more.`}`);
+
+    if (beYear) {
+      const descriptor = beYear <= 3 ? 'Very fast — strong buying case.' : beYear <= 7 ? 'Reasonable for most buyers.' : beYear <= 12 ? 'You\'ll need to stay a while.' : 'Long commitment required.';
+      insights.push(`With your current down payment, buying breaks even at Year ${beYear}. ${descriptor}`);
+    } else {
+      insights.push(`With your current down payment, buying doesn't break even within 30 years under these assumptions. A larger down payment or longer horizon changes this.`);
+    }
+
+    insights.push(`At $2,500/mo rent vs. a ${fmt(homePrice)} home, the monthly gap is significant. Rent growth (currently ${rentG.toFixed(1)}%/yr) and appreciation (${appr.toFixed(1)}%/yr) are the most powerful levers — try adjusting them.`);
+
+    document.getElementById('insightList').innerHTML = insights.map(i => `<li>${i}</li>`).join('');
+  }
+
+  calculate();
+</script>
+</body>
+</html>
